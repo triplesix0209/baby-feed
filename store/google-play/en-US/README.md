@@ -24,7 +24,7 @@ To regenerate SVG-based artwork and framed screenshots, run `node store/google-p
 
 ## Verification
 
-All six phone images were visually reviewed. `validation.json` records dimensions, channels, file sizes and text lengths: title 25 characters, short description 67, full description 2355. Android status and navigation bars are cropped from the original captures; the app UI is otherwise unchanged.
+All six phone images were visually reviewed. `validation.json` records dimensions, channels, file sizes and text lengths: title 25 characters, short description 67, full description 2663. Android status and navigation bars are cropped from the original captures; the app UI is otherwise unchanged.
 
 The report's three summary cards now use equal heights, and their headings resize to fit a single line. Daily units are localized in English and Vietnamese. The normal debug build and Android lint passed after these corrections.
 
@@ -37,7 +37,7 @@ This is a store listing asset pack, not a signed production app bundle.
 - Complete Google OAuth production verification as applicable. The implementation requests the restricted `https://www.googleapis.com/auth/drive` scope; Google Play developer account approval does not approve this OAuth scope.
 - Supply the real support email and a publicly hosted privacy policy URL. Do not submit placeholder contact details.
 - Complete Data safety, Health apps, target audience, content rating, app access and any alarm/full-screen permission declarations from the final build and actual data practices. The app serves parents and caregivers; do not select a child audience solely because its records concern a baby.
-- Confirm the currently applicable target API requirement and testing/access requirements in Play Console before uploading. The source currently targets API 35 and has versionCode 12 / versionName 1.0.
+- Confirm the currently applicable target API requirement and testing/access requirements in Play Console before uploading. The source currently targets API 35 and has versionCode 2 / versionName 2.0.
 - Test the installed Play build's alarms, notification permissions, shared Drive access and offline recovery on real devices.
 
 ## Official references

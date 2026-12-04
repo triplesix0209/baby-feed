@@ -139,9 +139,6 @@
         name="milk_34"
         formatted="false">" sữa"</string>
     <string
-        name="milk_prepared_35"
-        formatted="false">"Đã pha sữa"</string>
-    <string
         name="today_36"
         formatted="false">"Hôm nay"</string>
     <string
@@ -176,7 +173,7 @@
         formatted="false">"Xóa"</string>
     <string
         name="select_feeds_to_delete_48"
-        formatted="false">"Chọn các mục muốn xóa"</string>
+        formatted="false">"Chọn mục thao tác"</string>
     <string
         name="previous_day_49"
         formatted="false">"Ngày trước"</string>
@@ -289,9 +286,6 @@
         name="sync_unsuccessful_93"
         formatted="false">"Đồng bộ chưa thành công: "</string>
     <string
-        name="time_baby_finished_feeding_94"
-        formatted="false">"Thời gian bé uống xong"</string>
-    <string
         name="save_95"
         formatted="false">"Lưu"</string>
     <string
@@ -313,15 +307,6 @@
         name="amount_discarded_ml_106"
         formatted="false">"Lượng đã bỏ (ml)"</string>
     <string
-        name="choose_a_feeding_time_in_the_past_108"
-        formatted="false">"Chọn thời điểm đã uống trong quá khứ."</string>
-    <string
-        name="actual_amount_prepared_ml_109"
-        formatted="false">"Lượng thực tế đã pha (ml)"</string>
-    <string
-        name="confirm_milk_prepared_110"
-        formatted="false">"Xác nhận đã pha"</string>
-    <string
         name="amount_left_ml_111"
         formatted="false">"Lượng còn lại (ml)"</string>
     <string
@@ -342,12 +327,6 @@
     <string
         name="this_feed_has_already_been_recorded_117"
         formatted="false">"Cữ này đã được ghi nhận."</string>
-    <string
-        name="the_finish_time_cannot_be_in_the_future_118"
-        formatted="false">"Thời gian uống xong không được ở tương lai."</string>
-    <string
-        name="the_finish_time_must_be_at_or_after_preparation_119"
-        formatted="false">"Thời gian uống xong phải từ lúc đã pha sữa."</string>
     <string
         name="disconnect_before_changing_families_local_data_will_be_uploaded_t_120"
         formatted="false">"Ngắt liên kết trước khi đổi gia đình. Dữ liệu trên máy sẽ được tải lên thư mục mới."</string>
@@ -389,7 +368,7 @@
         formatted="false">"Bé đã uống xong chưa?"</string>
     <string
         name="time_to_prepare_milk_134"
-        formatted="false">"Đến giờ pha sữa"</string>
+        formatted="false">"Đến giờ cho bé uống sữa"</string>
     <string
         name="record_how_much_baby_drank_135"
         formatted="false">"Ghi nhận lượng bé đã uống"</string>
@@ -401,7 +380,7 @@
         formatted="false">"Mở ghi nhận"</string>
     <string
         name="open_feeding_app_138"
-        formatted="false">"Mở app pha sữa"</string>
+        formatted="false">"Ghi nhận bé đã uống"</string>
     <string
         name="dismiss_alarm_139"
         formatted="false">"Tắt báo thức"</string>
@@ -428,10 +407,10 @@
         formatted="false">"Nhắc lại 10 phút"</string>
     <string
         name="feeding_alarms_147"
-        formatted="false">"Báo thức pha sữa"</string>
+        formatted="false">"Báo thức cữ sữa"</string>
     <string
         name="time_to_prepare_milk_for_baby_148"
-        formatted="false">"Đến giờ pha sữa cho bé"</string>
+        formatted="false">"Đến giờ cho bé uống sữa"</string>
     <string
         name="record_how_much_baby_drank_149"
         formatted="false">"Ghi nhận lượng bé đã uống."</string>
@@ -440,7 +419,7 @@
         formatted="false">"Bé đã uống xong chưa? Mở app để ghi nhận."</string>
     <string
         name="time_to_prepare_151"
-        formatted="false">"Đến giờ pha "</string>
+        formatted="false">"Đến giờ uống "</string>
     <string
         name="milk_for_baby_152"
         formatted="false">" sữa cho bé."</string>
@@ -488,7 +467,11 @@
     <string
         name="error_invalid_record_type">"Loại bản ghi không hợp lệ"</string>
     <string
-        name="error_no_feed_selected">"Chưa chọn cữ cần xóa"</string>
+        name="error_no_feed_selected">"Chưa chọn mục cần xóa"</string>
+    <string
+        name="error_invalid_meal">"Dữ liệu bữa ăn không hợp lệ"</string>
+    <string
+        name="error_invalid_note">"Dữ liệu ghi chú không hợp lệ"</string>
     <string
         name="error_missing_preparation_time">"Thiếu giờ pha"</string>
     <string
@@ -550,6 +533,8 @@
     <string
         name="record_amount_consumed">Lượng đã uống (ml)</string>
     <string
+        name="record_baby_drank">Bé đã uống</string>
+    <string
         name="vitamin_already_taken">Ngày này đã ghi nhận bé uống Vitamin K2D3. Không thể ghi nhận thêm.</string>
     <string
         name="vitamin_taken">Đã uống</string>
@@ -571,4 +556,25 @@
     <string name="drive_connection_failed">Liên kết chưa thành công</string>
     <string name="milk_per_day">ml / ngày</string>
     <string name="feeds_per_day">cữ / ngày</string>
+    <string name="record_tab_meal">Ăn dặm</string>
+    <string name="stat_meal_eaten">ĐÃ ĂN</string>
+    <string name="stat_meal_discarded">ĐÃ BỎ</string>
+    <string name="when_baby_ate">Thời điểm bé ăn</string>
+    <string name="when_vitamin_taken">Thời điểm uống Vitamin</string>
+    <string name="meal_note">Đã ăn gì</string>
+    <string name="meal_default_food">Cháo</string>
+    <string name="meal_hint">Ví dụ: cháo cá hồi, cháo thịt bằm</string>
+    <string name="meal_consumed_ml">Lượng đã ăn (ml)</string>
+    <string name="meal_discarded_ml">Lượng đã bỏ (ml)</string>
+    <string name="meal_cooked_value">Lượng đã nấu: %1$s</string>
+    <string name="meal_cooked_prefix">Nấu </string>
+    <string name="meal_eaten_prefix">Ăn </string>
+    <string name="meal_discarded_prefix">Bỏ </string>
+    <string name="meal_food_prefix">Món: </string>
+    <string name="meal_empty_note">Nhập món bé đã ăn.</string>
+    <string name="record_tab_note">Ghi chú</string>
+    <string name="when_note_taken">Thời điểm ghi chú</string>
+    <string name="note_content">Nội dung ghi chú</string>
+    <string name="note_hint">Nhập ghi chú tự do…</string>
+    <string name="note_empty">Nhập nội dung ghi chú.</string>
 </resources>

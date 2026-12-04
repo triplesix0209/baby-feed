@@ -161,12 +161,11 @@ public class NextFeedWidget extends AppWidgetProvider {
                             ? I18n.text(c, R.string.schedule_145)
                             : drinking
                                     ? I18n.text(c, R.string.baby_has_finished_33)
-                                    : I18n.text(c, R.string.milk_prepared_35));
+                                    : I18n.text(c, R.string.record_baby_drank));
             String event = empty ? "" : e.optString("id");
             views.setOnClickPendingIntent(R.id.widget_root, open(c, id, "open", event));
             views.setOnClickPendingIntent(
-                    R.id.widget_action,
-                    open(c, id, empty ? "schedule" : drinking ? "finish" : "prepare", event));
+                    R.id.widget_action, open(c, id, empty ? "schedule" : "finish", event));
             int height =
                     manager.getAppWidgetOptions(id)
                             .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 360);

@@ -81,11 +81,27 @@ public class MainActivity extends Activity {
         Reminders.restore(this);
         refreshSyncUi();
         handleWidgetAction();
+        handleAlarmAction();
     }
 
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        handleWidgetAction();
+        handleAlarmAction();
+    }
+
+    void handleAlarmAction() {
+        if (!getIntent().getBooleanExtra("recordCurrent", false)) return;
+        getIntent().removeExtra("recordCurrent");
+        String id = getIntent().getStringExtra("recordId");
+        JSONObject current = store.latest();
+        if (current == null || !current.optString("id").equals(id)) return;
+        tab = 0;
+        render();
+        if (current.optString("kind").equals("prepared")) finishFeed(current);
+        else if (Arrays.asList("scheduled", "finished").contains(current.optString("kind")))
+            recordScheduled(current);
     }
 
     void handleWidgetAction() {
@@ -146,11 +162,11 @@ public class MainActivity extends Activity {
                                     .this_feed_has_changed_the_widget_was_updated_please_check_the_cur_1));
             return;
         }
-        if (action.equals("prepare")
-                && Arrays.asList("scheduled", "finished").contains(current.optString("kind")))
-            prepare(current);
-        if (action.equals("finish") && current.optString("kind").equals("prepared"))
-            finishFeed(current);
+        if (action.equals("prepare") || action.equals("finish")) {
+            if (current.optString("kind").equals("prepared")) finishFeed(current);
+            else if (Arrays.asList("scheduled", "finished").contains(current.optString("kind")))
+                recordScheduled(current);
+        }
         if (action.equals("edit")
                 && Arrays.asList("scheduled", "finished").contains(current.optString("kind")))
             schedule();
@@ -168,13 +184,18 @@ public class MainActivity extends Activity {
         boolean empty = current == null || current.optString("kind").equals("cancelled"),
                 drinking = !empty && current.optString("kind").equals("prepared");
         List<String> labels = new ArrayList<>(), actions = new ArrayList<>();
-        labels.add(
-                empty
-                        ? I18n.text(this, R.string.schedule_a_feed_3)
-                        : drinking
-                                ? I18n.text(this, R.string.remind_me_in_10_minutes_4)
-                                : I18n.text(this, R.string.change_time_amount_5));
-        actions.add(empty ? "schedule" : drinking ? "snooze" : "edit");
+        if (empty) {
+            labels.add(I18n.text(this, R.string.schedule_a_feed_3));
+            actions.add("schedule");
+        } else if (drinking) {
+            labels.add(I18n.text(this, R.string.remind_me_in_10_minutes_4));
+            actions.add("snooze");
+        } else {
+            labels.add(I18n.text(this, R.string.record_baby_drank));
+            actions.add("finish");
+            labels.add(I18n.text(this, R.string.change_time_amount_5));
+            actions.add("edit");
+        }
         if (!empty) {
             labels.add(I18n.text(this, R.string.cancel_reminders_6));
             actions.add("cancel");
@@ -410,11 +431,16 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            Set<String> milk = new HashSet<>(), vitamins = new HashSet<>();
+            Set<String> milk = new HashSet<>(),
+                    vitamins = new HashSet<>(),
+                    meals = new HashSet<>(),
+                    notes = new HashSet<>();
             for (String key : selectedFeeds)
                 if (key.startsWith("vitamin:")) vitamins.add(key.substring("vitamin:".length()));
+                else if (key.startsWith("meal:")) meals.add(key.substring("meal:".length()));
+                else if (key.startsWith("note:")) notes.add(key.substring("note:".length()));
                 else milk.add(key);
-            store.deleteRecords(milk, vitamins);
+            store.deleteRecords(milk, vitamins, meals, notes);
             deleteMode = false;
             selectedFeeds.clear();
             SyncWorker.now(this);
@@ -534,7 +560,10 @@ public class MainActivity extends Activity {
                     true);
             ui.gap(hero, 8);
             ui.button(
-                    hero, I18n.text(this, R.string.milk_prepared_35), true, () -> prepare(latest));
+                    hero,
+                    I18n.text(this, R.string.record_baby_drank),
+                    true,
+                    () -> recordScheduled(latest));
             ui.button(hero, I18n.text(this, R.string.change_time_amount_5), false, this::schedule);
         }
         if (!empty) {
@@ -565,15 +594,16 @@ public class MainActivity extends Activity {
                 });
         root.addView(heading);
         ui.gap(root, 12);
-        JSONObject todayVitamin = store.vitamin(java.time.LocalDate.now());
+        java.time.LocalDate today = java.time.LocalDate.now();
+        JSONObject todayVitamin = store.vitamin(today);
         stats(
                 root,
-                feeds(java.time.LocalDate.now()),
-                todayVitamin != null && todayVitamin.optBoolean("taken"));
+                feeds(today),
+                todayVitamin != null && todayVitamin.optBoolean("taken"),
+                store.meals(today));
         ui.gap(root, 20);
         long midnight =
-                java.time.LocalDate.now()
-                        .plusDays(1)
+                today.plusDays(1)
                         .atStartOfDay(java.time.ZoneId.systemDefault())
                         .toInstant()
                         .toEpochMilli();
@@ -653,11 +683,19 @@ public class MainActivity extends Activity {
                                                     Uri.parse("package:" + getPackageName())))));
     }
 
-    void stats(LinearLayout parent, List<JSONObject> list, boolean vitaminTaken) {
-        long drank = 0, left = 0;
+    void stats(
+            LinearLayout parent,
+            List<JSONObject> list,
+            boolean vitaminTaken,
+            List<JSONObject> meals) {
+        long drank = 0, left = 0, ate = 0, mealLeft = 0;
         for (JSONObject e : list) {
             drank += e.optInt("consumed");
             left += e.optInt("left");
+        }
+        for (JSONObject e : meals) {
+            ate += e.optInt("consumed");
+            mealLeft += e.optInt("left");
         }
         LinearLayout row = ui.row();
         ui.stat(
@@ -684,11 +722,35 @@ public class MainActivity extends Activity {
                 ui.RED_SOFT);
         parent.addView(row);
         ui.fitStats(row);
+        LinearLayout mealRow = ui.row();
+        ui.stat(
+                mealRow,
+                I18n.text(this, R.string.stat_meal_eaten),
+                Amounts.ml(ate, I18n.locale(this)),
+                false,
+                ui.GREEN,
+                ui.GREEN_SOFT);
+        ui.stat(
+                mealRow,
+                I18n.text(this, R.string.stat_meal_discarded),
+                Amounts.ml(mealLeft, I18n.locale(this)),
+                true,
+                ui.RED,
+                ui.RED_SOFT);
+        LinearLayout.LayoutParams mealParams = new LinearLayout.LayoutParams(-1, -2);
+        mealParams.topMargin = ui.dp(8);
+        parent.addView(mealRow, mealParams);
+        ui.fitStats(mealRow);
     }
 
     void report() {
         JSONObject vitamin = store.vitamin(reportDay);
         boolean vitaminTaken = vitamin != null && vitamin.optBoolean("taken");
+        List<JSONObject> list = feeds(reportDay);
+        List<JSONObject> meals = store.meals(reportDay);
+        List<JSONObject> notes = store.notes(reportDay);
+        boolean hasRecords =
+                !list.isEmpty() || !meals.isEmpty() || !notes.isEmpty() || vitaminTaken;
         if (!deleteMode) {
             LinearLayout actions = ui.row();
             LinearLayout add = ui.column(), remove = ui.column();
@@ -701,7 +763,7 @@ public class MainActivity extends Activity {
                     true,
                     R.drawable.ic_pencil,
                     this::recordPast);
-            if (!feeds(reportDay).isEmpty() || vitaminTaken) {
+            if (hasRecords) {
                 actions.addView(remove, new LinearLayout.LayoutParams(0, -2, 1));
                 ui.redOutline(
                         ui.button(
@@ -717,11 +779,15 @@ public class MainActivity extends Activity {
             root.addView(actions);
             ui.gap(root, 16);
         } else {
-            LinearLayout actions = ui.card(root, ui.SOFT);
-            ui.text(actions, I18n.text(this, R.string.select_feeds_to_delete_48), 17, ui.INK, true);
+            LinearLayout status = ui.row();
+            status.setBackground(ui.shape(ui.SOFT, 18, false));
+            status.setGravity(Gravity.CENTER_VERTICAL);
+            status.setPadding(ui.dp(20), 0, ui.dp(20), 0);
+            status.addView(
+                    ui.label(I18n.text(this, R.string.select_feeds_to_delete_48), 14, ui.INK, true),
+                    new LinearLayout.LayoutParams(0, -2, 1));
             deleteCount =
-                    ui.text(
-                            actions,
+                    ui.label(
                             getResources()
                                     .getQuantityString(
                                             R.plurals.selected_count,
@@ -730,6 +796,11 @@ public class MainActivity extends Activity {
                             13,
                             ui.MUTED,
                             false);
+            deleteCount.setPadding(ui.dp(12), 0, 0, 0);
+            status.addView(deleteCount);
+            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, ui.dp(58));
+            statusParams.bottomMargin = ui.dp(16);
+            root.addView(status, statusParams);
         }
         LinearLayout frame = ui.card(root, ui.SURFACE);
         frame.setBackground(ui.shape(ui.SURFACE, 28, false));
@@ -787,20 +858,20 @@ public class MainActivity extends Activity {
                                     reportDay.getYear(),
                                     reportDay.getMonthValue() - 1,
                                     reportDay.getDayOfMonth());
-                    picker.getDatePicker().setMaxDate(System.currentTimeMillis());
                     picker.show();
                 });
         ui.gap(frame, 18);
-        List<JSONObject> list = feeds(reportDay);
-        stats(frame, list, vitaminTaken);
+        stats(frame, list, vitaminTaken, meals);
         ui.gap(frame, 18);
-        if (list.isEmpty() && !vitaminTaken) {
+        if (!hasRecords) {
             ui.text(frame, I18n.text(this, R.string.no_data_51), 18, ui.MUTED, false)
                     .setGravity(Gravity.CENTER);
             return;
         }
         LinearLayout report = ui.card(frame, ui.SOFT);
         List<JSONObject> history = new ArrayList<>(list);
+        history.addAll(meals);
+        history.addAll(notes);
         if (vitaminTaken) history.add(vitamin);
         history.sort(
                 Comparator.comparingLong(
@@ -808,68 +879,135 @@ public class MainActivity extends Activity {
                                         e.optLong(
                                                 VitaminRecords.isVitamin(e)
                                                         ? "takenAt"
-                                                        : "preparedAt"))
+                                                        : MealRecords.isMeal(e)
+                                                                        || NoteRecords.isNote(e)
+                                                                ? "at"
+                                                                : "preparedAt"))
                         .reversed()
                         .thenComparing(e -> e.optString("id")));
         for (int n = 0; n < history.size(); n++) {
             JSONObject e = history.get(n);
-            boolean isVitamin = VitaminRecords.isVitamin(e);
+            boolean isVitamin = VitaminRecords.isVitamin(e),
+                    isMeal = MealRecords.isMeal(e),
+                    isNote = NoteRecords.isNote(e);
             if (n > 0) ui.divider(report);
             LinearLayout row = ui.row();
-            TextView icon = ui.label("●", 18, isVitamin ? ui.ACCENT : ui.GREEN, true);
-            row.addView(icon, new LinearLayout.LayoutParams(ui.dp(28), -2));
-            TextView time =
-                    ui.label(
-                            new SimpleDateFormat("HH:mm", I18n.locale(this))
-                                    .format(
-                                            new Date(
-                                                    e.optLong(
-                                                            isVitamin ? "takenAt" : "preparedAt"))),
-                            22,
-                            ui.INK,
-                            true);
+            int markerColor = isVitamin ? ui.ACCENT : isNote ? ui.MUTED : ui.GREEN;
+            String key =
+                    isVitamin
+                            ? "vitamin:" + e.optString("day")
+                            : isMeal
+                                    ? "meal:" + e.optString("id")
+                                    : isNote ? "note:" + e.optString("id") : e.optString("feed");
+            String clock =
+                    new SimpleDateFormat("HH:mm", I18n.locale(this))
+                            .format(
+                                    new Date(
+                                            e.optLong(
+                                                    isVitamin
+                                                            ? "takenAt"
+                                                            : isMeal || isNote
+                                                                    ? "at"
+                                                                    : "preparedAt")));
+            if (deleteMode) {
+                TextView choose = new TextView(this);
+                choose.setGravity(Gravity.CENTER);
+                choose.setTextSize(15);
+                choose.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                choose.setTextColor(ui.ON_ACCENT);
+                choose.setIncludeFontPadding(false);
+                choose.setContentDescription(
+                        I18n.text(this, R.string.select_feed_56)
+                                + (isVitamin
+                                        ? I18n.text(this, R.string.vitamin_title) + " "
+                                        : isMeal
+                                                ? I18n.text(this, R.string.record_tab_meal) + " "
+                                                : isNote
+                                                        ? I18n.text(this, R.string.record_tab_note)
+                                                                + " "
+                                                        : "")
+                                + clock);
+                LinearLayout.LayoutParams marker =
+                        new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24));
+                marker.rightMargin = ui.dp(4);
+                marker.gravity = Gravity.CENTER_VERTICAL;
+                row.addView(choose, marker);
+                Runnable paint =
+                        () -> {
+                            boolean checked = selectedFeeds.contains(key);
+                            android.graphics.drawable.GradientDrawable circle =
+                                    new android.graphics.drawable.GradientDrawable();
+                            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                            circle.setColor(checked ? markerColor : Color.TRANSPARENT);
+                            circle.setStroke(ui.dp(2), checked ? markerColor : ui.MUTED);
+                            choose.setBackground(circle);
+                            choose.setText(checked ? "✓" : "");
+                        };
+                paint.run();
+                choose.setOnClickListener(
+                        v -> {
+                            if (!selectedFeeds.add(key)) selectedFeeds.remove(key);
+                            paint.run();
+                            updateDeleteCount();
+                        });
+                row.setOnClickListener(v -> choose.performClick());
+            } else {
+                TextView icon = ui.label("●", 18, markerColor, true);
+                row.addView(icon, new LinearLayout.LayoutParams(ui.dp(28), -2));
+            }
+            TextView time = ui.label(clock, 22, ui.INK, true);
             row.addView(time, new LinearLayout.LayoutParams(0, -2, 1));
             row.addView(
                     ui.label(
                             isVitamin
                                     ? I18n.text(this, R.string.vitamin_title)
-                                    : Amounts.ml(e.optInt("consumed"), I18n.locale(this)),
-                            isVitamin ? 16 : 22,
+                                    : isNote
+                                            ? I18n.text(this, R.string.record_tab_note)
+                                            : Amounts.ml(e.optInt("consumed"), I18n.locale(this)),
+                            isVitamin || isNote ? 16 : 22,
                             ui.INK,
                             true));
-            if (deleteMode) {
-                String key = isVitamin ? "vitamin:" + e.optString("day") : e.optString("feed");
-                CheckBox choose = new CheckBox(this);
-                choose.setButtonTintList(android.content.res.ColorStateList.valueOf(ui.ACCENT));
-                choose.setContentDescription(
-                        I18n.text(this, R.string.select_feed_56)
-                                + (isVitamin ? I18n.text(this, R.string.vitamin_title) + " " : "")
-                                + time.getText());
-                choose.setChecked(selectedFeeds.contains(key));
-                row.addView(choose);
-                choose.setOnCheckedChangeListener(
-                        (b, checked) -> {
-                            if (checked) selectedFeeds.add(key);
-                            else selectedFeeds.remove(key);
-                            updateDeleteCount();
-                        });
-                row.setOnClickListener(v -> choose.setChecked(!choose.isChecked()));
-            }
             report.addView(row);
             ui.gap(report, 8);
+            String detail;
+            if (isVitamin) detail = I18n.text(this, R.string.vitamin_taken);
+            else if (isNote) detail = e.optString("text");
+            else if (isMeal)
+                detail =
+                        I18n.text(this, R.string.meal_food_prefix)
+                                + e.optString("food")
+                                + " · "
+                                + I18n.text(this, R.string.meal_cooked_prefix)
+                                + Amounts.ml(e.optInt("preparedMl"), I18n.locale(this))
+                                + " · "
+                                + I18n.text(this, R.string.meal_eaten_prefix)
+                                + Amounts.ml(e.optInt("consumed"), I18n.locale(this))
+                                + " · "
+                                + I18n.text(this, R.string.meal_discarded_prefix)
+                                + Amounts.ml(e.optInt("left"), I18n.locale(this));
+            else
+                detail =
+                        I18n.text(this, R.string.prepared_161)
+                                + Amounts.ml(e.optInt("preparedMl"), I18n.locale(this))
+                                + I18n.text(this, R.string.discarded_57)
+                                + Amounts.ml(e.optInt("left"), I18n.locale(this));
             TextView details =
-                    ui.text(
-                            report,
-                            isVitamin
-                                    ? I18n.text(this, R.string.vitamin_taken)
-                                    : I18n.text(this, R.string.prepared_161)
-                                            + Amounts.ml(e.optInt("preparedMl"), I18n.locale(this))
-                                            + I18n.text(this, R.string.discarded_57)
-                                            + Amounts.ml(e.optInt("left"), I18n.locale(this)),
-                            12,
-                            ui.MUTED,
-                            false);
-            if (deleteMode) details.setOnClickListener(v -> row.performClick());
+                    ui.text(report, detail, isNote ? 14 : 12, isNote ? ui.INK : ui.MUTED, false);
+            if (deleteMode) {
+                details.setOnClickListener(v -> row.performClick());
+            } else {
+                View.OnLongClickListener select =
+                        v -> {
+                            deleteMode = true;
+                            selectedFeeds.clear();
+                            selectedFeeds.add(key);
+                            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                            render();
+                            return true;
+                        };
+                row.setOnLongClickListener(select);
+                details.setOnLongClickListener(select);
+            }
         }
     }
 
@@ -1798,7 +1936,7 @@ public class MainActivity extends Activity {
     }
 
     void timeFields(LinearLayout l, Calendar selected) {
-        ui.text(l, I18n.text(this, R.string.time_baby_finished_feeding_94), 13, ui.MUTED, true);
+        ui.text(l, I18n.text(this, R.string.when_baby_was_fed_102), 13, ui.MUTED, true);
         LinearLayout row = ui.row(), dayBox = ui.column(), timeBox = ui.column();
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
         p.rightMargin = ui.dp(10);
@@ -1821,7 +1959,6 @@ public class MainActivity extends Activity {
                                     selected.get(Calendar.YEAR),
                                     selected.get(Calendar.MONTH),
                                     selected.get(Calendar.DAY_OF_MONTH));
-                    picker.getDatePicker().setMaxDate(System.currentTimeMillis());
                     picker.show();
                 });
         time.setOnClickListener(
@@ -1969,19 +2106,26 @@ public class MainActivity extends Activity {
         tabs.setBackground(ui.shape(ui.SOFT, 18, false));
         l.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
         ui.gap(l, 16);
-        RadioButton milkTab = new RadioButton(this), vitaminTab = new RadioButton(this);
-        for (RadioButton option : new RadioButton[] {milkTab, vitaminTab}) {
+        RadioButton milkTab = new RadioButton(this),
+                mealTab = new RadioButton(this),
+                vitaminTab = new RadioButton(this),
+                noteTab = new RadioButton(this);
+        for (RadioButton option : new RadioButton[] {milkTab, mealTab, vitaminTab, noteTab}) {
             option.setId(View.generateViewId());
             option.setButtonDrawable((android.graphics.drawable.Drawable) null);
             option.setGravity(Gravity.CENTER);
             option.setMinHeight(ui.dp(48));
-            option.setTextSize(15);
+            option.setTextSize(14);
+            option.setSingleLine(true);
             option.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
             tabs.addView(option, new RadioGroup.LayoutParams(0, -2, 1));
         }
         milkTab.setText(I18n.text(this, R.string.record_tab_milk));
+        mealTab.setText(I18n.text(this, R.string.record_tab_meal));
         vitaminTab.setText(I18n.text(this, R.string.record_tab_vitamin));
-        ui.text(l, I18n.text(this, R.string.when_baby_was_fed_102), 13, ui.MUTED, true);
+        noteTab.setText(I18n.text(this, R.string.record_tab_note));
+        TextView whenLabel =
+                ui.text(l, I18n.text(this, R.string.when_baby_was_fed_102), 13, ui.MUTED, true);
         Button day =
                 ui.button(
                         l,
@@ -2035,13 +2179,104 @@ public class MainActivity extends Activity {
                                 I18n.text(this, R.string.amount_discarded_ml_106),
                                 "0",
                                 true);
+        LinearLayout mealFields = ui.column();
+        l.addView(mealFields);
+        EditText food =
+                field(
+                        mealFields,
+                        I18n.text(this, R.string.meal_note),
+                        I18n.text(this, R.string.meal_default_food),
+                        false);
+        food.setHint(I18n.text(this, R.string.meal_hint));
+        food.setHintTextColor(ui.MUTED);
+        food.setTextSize(18);
+        food.setSingleLine(false);
+        food.setMinLines(2);
+        food.setMaxLines(3);
+        food.setGravity(Gravity.TOP | Gravity.START);
+        food.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        food.setFilters(
+                new android.text.InputFilter[] {
+                    new android.text.InputFilter.LengthFilter(MealRecords.MAX_FOOD_LENGTH)
+                });
+        EditText eaten = field(mealFields, I18n.text(this, R.string.meal_consumed_ml), "100", true),
+                mealLeft =
+                        field(mealFields, I18n.text(this, R.string.meal_discarded_ml), "0", true);
+        TextView cooked = ui.text(mealFields, "", 13, ui.MUTED, false);
+        Runnable updateCooked =
+                () -> {
+                    try {
+                        cooked.setText(
+                                getString(
+                                        R.string.meal_cooked_value,
+                                        Amounts.ml(
+                                                FeedRules.preparedFromConsumed(
+                                                        Integer.parseInt(
+                                                                eaten.getText().toString()),
+                                                        Integer.parseInt(
+                                                                mealLeft.getText().toString())),
+                                                I18n.locale(this))));
+                    } catch (IllegalArgumentException | ArithmeticException error) {
+                        cooked.setText("");
+                    }
+                };
+        android.text.TextWatcher cookedWatcher =
+                new android.text.TextWatcher() {
+                    public void beforeTextChanged(
+                            CharSequence s, int start, int count, int after) {}
+
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                    public void afterTextChanged(android.text.Editable text) {
+                        updateCooked.run();
+                    }
+                };
+        eaten.addTextChangedListener(cookedWatcher);
+        mealLeft.addTextChangedListener(cookedWatcher);
+        updateCooked.run();
+        LinearLayout noteFields = ui.column();
+        l.addView(noteFields);
+        EditText noteText = field(noteFields, I18n.text(this, R.string.note_content), "", false);
+        noteText.setHint(I18n.text(this, R.string.note_hint));
+        noteText.setHintTextColor(ui.MUTED);
+        noteText.setTextSize(16);
+        noteText.setSingleLine(false);
+        noteText.setMinLines(3);
+        noteText.setMaxLines(6);
+        noteText.setGravity(Gravity.TOP | Gravity.START);
+        noteText.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        noteText.setFilters(
+                new android.text.InputFilter[] {
+                    new android.text.InputFilter.LengthFilter(NoteRecords.MAX_NOTE_LENGTH)
+                });
         TextView warning = ui.text(l, "", 14, ui.RED, true);
         warning.setGravity(Gravity.CENTER);
         Runnable refresh =
                 () -> {
-                    boolean vitamin = vitaminTab.isChecked();
-                    milkFields.setVisibility(vitamin ? View.GONE : View.VISIBLE);
-                    for (RadioButton option : new RadioButton[] {milkTab, vitaminTab}) {
+                    boolean vitamin = vitaminTab.isChecked(),
+                            meal = mealTab.isChecked(),
+                            note = noteTab.isChecked();
+                    milkFields.setVisibility(vitamin || meal || note ? View.GONE : View.VISIBLE);
+                    mealFields.setVisibility(meal ? View.VISIBLE : View.GONE);
+                    noteFields.setVisibility(note ? View.VISIBLE : View.GONE);
+                    whenLabel.setText(
+                            I18n.text(
+                                    this,
+                                    vitamin
+                                            ? R.string.when_vitamin_taken
+                                            : meal
+                                                    ? R.string.when_baby_ate
+                                                    : note
+                                                            ? R.string.when_note_taken
+                                                            : R.string.when_baby_was_fed_102));
+                    for (RadioButton option :
+                            new RadioButton[] {milkTab, mealTab, vitaminTab, noteTab}) {
                         option.setTextColor(option.isChecked() ? ui.ON_ACCENT : ui.ACCENT);
                         option.setBackground(
                                 ui.shape(option.isChecked() ? ui.ACCENT : ui.SOFT, 14, false));
@@ -2082,7 +2317,8 @@ public class MainActivity extends Activity {
                                     when.get(Calendar.YEAR),
                                     when.get(Calendar.MONTH),
                                     when.get(Calendar.DAY_OF_MONTH));
-                    picker.getDatePicker().setMaxDate(System.currentTimeMillis());
+                    if (vitaminTab.isChecked())
+                        picker.getDatePicker().setMaxDate(System.currentTimeMillis());
                     picker.show();
                 });
         dialog(
@@ -2092,13 +2328,9 @@ public class MainActivity extends Activity {
                 () -> {
                     long at = when.getTimeInMillis();
                     boolean vitamin = vitaminTab.isChecked();
-                    if (at > System.currentTimeMillis())
+                    if (vitamin && at > System.currentTimeMillis())
                         throw new IllegalArgumentException(
-                                I18n.text(
-                                        this,
-                                        vitamin
-                                                ? R.string.vitamin_future_time
-                                                : R.string.choose_a_feeding_time_in_the_past_108));
+                                I18n.text(this, R.string.vitamin_future_time));
                     java.time.LocalDate selected =
                             when.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
                     if (vitamin) {
@@ -2110,6 +2342,41 @@ public class MainActivity extends Activity {
                         }
                         reportDay = selected;
                         saveVitamin(selected, true, at);
+                        return;
+                    }
+                    if (mealTab.isChecked()) {
+                        String foodText = food.getText().toString().trim();
+                        if (foodText.isEmpty())
+                            throw new IllegalArgumentException(
+                                    I18n.text(this, R.string.meal_empty_note));
+                        int eatenValue = Integer.parseInt(eaten.getText().toString()),
+                                leftValue = Integer.parseInt(mealLeft.getText().toString()),
+                                cookedValue = FeedRules.preparedFromConsumed(eatenValue, leftValue);
+                        reportDay = selected;
+                        try {
+                            save(
+                                    store.event(MealRecords.KIND)
+                                            .put("at", at)
+                                            .put("food", foodText)
+                                            .put("preparedMl", cookedValue)
+                                            .put("consumed", eatenValue)
+                                            .put("left", leftValue));
+                        } catch (org.json.JSONException error) {
+                            throw new IllegalStateException(error);
+                        }
+                        return;
+                    }
+                    if (noteTab.isChecked()) {
+                        String note = noteText.getText().toString().trim();
+                        if (note.isEmpty())
+                            throw new IllegalArgumentException(
+                                    I18n.text(this, R.string.note_empty));
+                        reportDay = selected;
+                        try {
+                            save(store.event(NoteRecords.KIND).put("at", at).put("text", note));
+                        } catch (org.json.JSONException error) {
+                            throw new IllegalStateException(error);
+                        }
                         return;
                     }
                     int consumed = Integer.parseInt(amount.getText().toString()),
@@ -2136,26 +2403,100 @@ public class MainActivity extends Activity {
         refresh.run();
     }
 
-    void prepare(JSONObject scheduled) {
+    void recordScheduled(JSONObject scheduled) {
         LinearLayout l = form();
-        EditText amount =
+        Calendar fed = Calendar.getInstance();
+        timeFields(l, fed);
+        EditText drank =
                 field(
                         l,
-                        I18n.text(this, R.string.actual_amount_prepared_ml_109),
+                        I18n.text(this, R.string.record_amount_consumed),
+                        "" + scheduled.optInt("ml"),
+                        true);
+        EditText discarded = field(l, I18n.text(this, R.string.amount_discarded_ml_106), "0", true);
+        int savedMinutes = Integer.parseInt(store.prefs().getString("interval", "180"));
+        ui.text(l, I18n.text(this, R.string.next_feed_after_112), 13, ui.MUTED, true);
+        LinearLayout intervalRow = ui.row(), hourBox = ui.column(), minuteBox = ui.column();
+        LinearLayout.LayoutParams hourParams = new LinearLayout.LayoutParams(0, -2, 1);
+        hourParams.rightMargin = ui.dp(10);
+        intervalRow.addView(hourBox, hourParams);
+        intervalRow.addView(minuteBox, new LinearLayout.LayoutParams(0, -2, 1));
+        l.addView(intervalRow);
+        EditText
+                hours =
+                        unitField(
+                                hourBox,
+                                null,
+                                "" + (savedMinutes / 60),
+                                I18n.text(this, R.string.hours_113)),
+                minute =
+                        unitField(
+                                minuteBox,
+                                null,
+                                "" + (savedMinutes % 60),
+                                I18n.text(this, R.string.minutes_114));
+        android.text.TextWatcher rememberInterval =
+                new android.text.TextWatcher() {
+                    public void beforeTextChanged(
+                            CharSequence s, int start, int count, int after) {}
+
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                    public void afterTextChanged(android.text.Editable text) {
+                        try {
+                            int interval =
+                                    FeedRules.interval(
+                                            Integer.parseInt(hours.getText().toString()),
+                                            Integer.parseInt(minute.getText().toString()));
+                            store.prefs().edit().putString("interval", "" + interval).apply();
+                        } catch (IllegalArgumentException | ArithmeticException ignored) {
+                        }
+                    }
+                };
+        hours.addTextChangedListener(rememberInterval);
+        minute.addTextChangedListener(rememberInterval);
+        EditText nextMl =
+                field(
+                        l,
+                        I18n.text(this, R.string.amount_for_next_feed_ml_115),
                         "" + scheduled.optInt("ml"),
                         true);
         dialog(
-                I18n.text(this, R.string.confirm_milk_prepared_110),
+                I18n.text(this, R.string.record_finished_feed_116),
                 R.drawable.ic_widget_bottle,
                 l,
                 () -> {
+                    if (store.completed(scheduled.optString("id")))
+                        throw new IllegalArgumentException(
+                                I18n.text(this, R.string.this_feed_has_already_been_recorded_117));
+                    long at = fed.getTimeInMillis();
+                    int remaining = Integer.parseInt(discarded.getText().toString()),
+                            consumed = Integer.parseInt(drank.getText().toString()),
+                            prepared = FeedRules.preparedFromConsumed(consumed, remaining),
+                            minutes =
+                                    FeedRules.interval(
+                                            Integer.parseInt(hours.getText().toString()),
+                                            Integer.parseInt(minute.getText().toString())),
+                            amount = ml(nextMl);
+                    long next = FeedRules.next(at, minutes);
                     try {
                         if (!saveIfCurrent(
-                                store.event("prepared")
-                                        .put("ml", ml(amount))
-                                        .put("preparedAt", System.currentTimeMillis()),
+                                store.event("finished")
+                                        .put("feed", scheduled.optString("id"))
+                                        .put("preparedAt", at)
+                                        .put("finishedAt", at)
+                                        .put("preparedMl", prepared)
+                                        .put("consumed", consumed)
+                                        .put("left", remaining)
+                                        .put("ml", amount)
+                                        .put("nextAt", next),
                                 scheduled.optString("id"))) return;
-                        getSystemService(NotificationManager.class).cancel(1);
+                        store.prefs()
+                                .edit()
+                                .putString("interval", "" + minutes)
+                                .putString("ml", "" + amount)
+                                .apply();
+                        getSystemService(NotificationManager.class).cancel(2);
                     } catch (org.json.JSONException e) {
                         throw new IllegalStateException(e);
                     }
@@ -2230,17 +2571,6 @@ public class MainActivity extends Activity {
                                             Integer.parseInt(minute.getText().toString())),
                             amount = ml(nextMl);
                     long now = finished.getTimeInMillis();
-                    if (now > System.currentTimeMillis())
-                        throw new IllegalArgumentException(
-                                I18n.text(
-                                        this,
-                                        R.string.the_finish_time_cannot_be_in_the_future_118));
-                    if (now < feed.optLong("preparedAt"))
-                        throw new IllegalArgumentException(
-                                I18n.text(
-                                        this,
-                                        R.string
-                                                .the_finish_time_must_be_at_or_after_preparation_119));
                     long next = FeedRules.next(now, minutes);
                     try {
                         if (!saveIfCurrent(
@@ -2285,11 +2615,13 @@ public class MainActivity extends Activity {
     }
 
     void afterSave(JSONObject e) {
-        if (!VitaminRecords.isVitamin(e)) {
-            if (!Arrays.asList("recorded", "deleted").contains(e.optString("kind")))
-                Reminders.silence(this);
-            Reminders.restore(this);
-        } else VitaminReminders.restore(this);
+        if (!MealRecords.isMeal(e) && !NoteRecords.isNote(e)) {
+            if (!VitaminRecords.isVitamin(e)) {
+                if (!Arrays.asList("recorded", "deleted").contains(e.optString("kind")))
+                    Reminders.silence(this);
+                Reminders.restore(this);
+            } else VitaminReminders.restore(this);
+        }
         SyncWorker.now(this);
         render();
     }

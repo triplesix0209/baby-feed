@@ -119,7 +119,12 @@ public final class Store extends SQLiteOpenHelper {
     public JSONObject latest() {
         List<JSONObject> events = all(false);
         for (int i = events.size() - 1; i >= 0; i--)
-            if (!Arrays.asList("recorded", "deleted", VitaminRecords.KIND)
+            if (!Arrays.asList(
+                            "recorded",
+                            "deleted",
+                            VitaminRecords.KIND,
+                            MealRecords.KIND,
+                            NoteRecords.KIND)
                     .contains(events.get(i).optString("kind"))) return events.get(i);
         return null;
     }
@@ -129,11 +134,26 @@ public final class Store extends SQLiteOpenHelper {
     }
 
     public synchronized void deleteRecords(Set<String> feeds, Set<String> vitaminDays) {
+        deleteRecords(feeds, vitaminDays, Collections.emptySet(), Collections.emptySet());
+    }
+
+    public synchronized void deleteRecords(
+            Set<String> feeds, Set<String> vitaminDays, Set<String> mealIds) {
+        deleteRecords(feeds, vitaminDays, mealIds, Collections.emptySet());
+    }
+
+    public synchronized void deleteRecords(
+            Set<String> feeds, Set<String> vitaminDays, Set<String> mealIds, Set<String> noteIds) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
-            if (!feeds.isEmpty())
-                insert(event("deleted").put("feeds", new org.json.JSONArray(feeds)), false);
+            if (!feeds.isEmpty() || !mealIds.isEmpty() || !noteIds.isEmpty()) {
+                JSONObject removed = event("deleted");
+                if (!feeds.isEmpty()) removed.put("feeds", new org.json.JSONArray(feeds));
+                if (!mealIds.isEmpty()) removed.put("meals", new org.json.JSONArray(mealIds));
+                if (!noteIds.isEmpty()) removed.put("notes", new org.json.JSONArray(noteIds));
+                insert(removed, false);
+            }
             for (String day : vitaminDays) {
                 JSONObject previous = vitamin(java.time.LocalDate.parse(day)),
                         removed = event(VitaminRecords.KIND);
@@ -161,6 +181,68 @@ public final class Store extends SQLiteOpenHelper {
                 if (a != null) for (int i = 0; i < a.length(); i++) ids.add(a.optString(i));
             }
         return ids;
+    }
+
+    public Set<String> deletedMeals() {
+        Set<String> ids = new HashSet<>();
+        for (JSONObject e : all(false))
+            if (e.optString("kind").equals("deleted")) {
+                org.json.JSONArray a = e.optJSONArray("meals");
+                if (a != null) for (int i = 0; i < a.length(); i++) ids.add(a.optString(i));
+            }
+        return ids;
+    }
+
+    public Set<String> deletedNotes() {
+        Set<String> ids = new HashSet<>();
+        for (JSONObject e : all(false))
+            if (e.optString("kind").equals("deleted")) {
+                org.json.JSONArray a = e.optJSONArray("notes");
+                if (a != null) for (int i = 0; i < a.length(); i++) ids.add(a.optString(i));
+            }
+        return ids;
+    }
+
+    public List<JSONObject> meals(java.time.LocalDate day) {
+        List<JSONObject> result = new ArrayList<>();
+        Set<String> deleted = deletedMeals();
+        long start = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                end =
+                        day.plusDays(1)
+                                .atStartOfDay(java.time.ZoneId.systemDefault())
+                                .toInstant()
+                                .toEpochMilli();
+        for (JSONObject e : all(false))
+            if (MealRecords.isMeal(e)
+                    && !deleted.contains(e.optString("id"))
+                    && e.optLong("at") >= start
+                    && e.optLong("at") < end) result.add(e);
+        result.sort(
+                Comparator.comparingLong((JSONObject e) -> e.optLong("at"))
+                        .reversed()
+                        .thenComparing(e -> e.optString("id")));
+        return result;
+    }
+
+    public List<JSONObject> notes(java.time.LocalDate day) {
+        List<JSONObject> result = new ArrayList<>();
+        Set<String> deleted = deletedNotes();
+        long start = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                end =
+                        day.plusDays(1)
+                                .atStartOfDay(java.time.ZoneId.systemDefault())
+                                .toInstant()
+                                .toEpochMilli();
+        for (JSONObject e : all(false))
+            if (NoteRecords.isNote(e)
+                    && !deleted.contains(e.optString("id"))
+                    && e.optLong("at") >= start
+                    && e.optLong("at") < end) result.add(e);
+        result.sort(
+                Comparator.comparingLong((JSONObject e) -> e.optLong("at"))
+                        .reversed()
+                        .thenComparing(e -> e.optString("id")));
+        return result;
     }
 
     public void uploaded(String id) {

@@ -64,16 +64,33 @@ final class SyncArchive {
         sorted.sort(ORDER);
         Map<String, JSONObject> history = new LinkedHashMap<>(),
                 vitamins = new LinkedHashMap<>(),
+                meals = new LinkedHashMap<>(),
+                notes = new LinkedHashMap<>(),
                 result = new LinkedHashMap<>();
-        Set<String> deleted = new HashSet<>();
+        Set<String> deleted = new HashSet<>(),
+                deletedMeals = new HashSet<>(),
+                deletedNotes = new HashSet<>();
         JSONObject latest = null;
         for (JSONObject event : sorted) {
             String kind = event.getString("kind");
             if (VitaminRecords.isVitamin(event)) {
                 vitamins.put(event.getString("day"), event);
+            } else if (MealRecords.isMeal(event)) {
+                meals.put(event.getString("id"), event);
+            } else if (NoteRecords.isNote(event)) {
+                notes.put(event.getString("id"), event);
             } else if (kind.equals("deleted")) {
-                JSONArray feeds = event.getJSONArray("feeds");
-                for (int i = 0; i < feeds.length(); i++) deleted.add(feeds.getString(i));
+                JSONArray feeds = event.optJSONArray("feeds");
+                if (feeds != null)
+                    for (int i = 0; i < feeds.length(); i++) deleted.add(feeds.getString(i));
+                JSONArray mealIds = event.optJSONArray("meals");
+                if (mealIds != null)
+                    for (int i = 0; i < mealIds.length(); i++)
+                        deletedMeals.add(mealIds.getString(i));
+                JSONArray noteIds = event.optJSONArray("notes");
+                if (noteIds != null)
+                    for (int i = 0; i < noteIds.length(); i++)
+                        deletedNotes.add(noteIds.getString(i));
                 result.put(event.getString("id"), event);
             } else {
                 if (!kind.equals("recorded")) latest = event;
@@ -85,6 +102,12 @@ final class SyncArchive {
             if (!deleted.contains(entry.getKey()))
                 result.put(entry.getValue().getString("id"), entry.getValue());
         for (JSONObject vitamin : vitamins.values()) result.put(vitamin.getString("id"), vitamin);
+        for (JSONObject meal : meals.values())
+            if (!deletedMeals.contains(meal.getString("id")))
+                result.put(meal.getString("id"), meal);
+        for (JSONObject note : notes.values())
+            if (!deletedNotes.contains(note.getString("id")))
+                result.put(note.getString("id"), note);
         if (latest != null) result.put(latest.getString("id"), latest);
         return result;
     }

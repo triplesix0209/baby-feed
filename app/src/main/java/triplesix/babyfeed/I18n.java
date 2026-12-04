@@ -55,6 +55,8 @@ final class I18n {
             R.string.error_missing_preparation_time,
             R.string.error_missing_next_feed_time,
             R.string.error_invalid_feed_result,
+            R.string.error_invalid_meal,
+            R.string.error_invalid_note,
             R.string.error_folder_trashed,
             R.string.error_folder_missing,
             R.string.error_folder_read_only,

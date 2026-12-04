@@ -100,7 +100,7 @@
             android:layout_marginTop="4dp"
             android:background="@drawable/widget_button"
             android:gravity="center"
-            android:text="@string/milk_prepared_35"
+            android:text="@string/record_baby_drank"
             android:textColor="#FFFFFF"
             android:textSize="15sp"
             android:textStyle="bold"

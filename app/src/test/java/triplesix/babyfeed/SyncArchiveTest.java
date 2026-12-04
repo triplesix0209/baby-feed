@@ -318,6 +318,85 @@ public class SyncArchiveTest {
     }
 
     @Test
+    public void mealsStayIndependentFromScheduleAndDeletedMealsSurviveMerge() throws Exception {
+        Local a = new Local(), b = new Local();
+        Remote remote = new Remote();
+        JSONObject schedule =
+                event().put("kind", "scheduled").put("created", 10).put("nextAt", 100);
+        JSONObject meal =
+                new JSONObject()
+                        .put("schema", 1)
+                        .put("id", UUID.randomUUID().toString())
+                        .put("created", 11)
+                        .put("kind", MealRecords.KIND)
+                        .put("at", 50)
+                        .put("food", "Cháo cá")
+                        .put("preparedMl", 135)
+                        .put("consumed", 100)
+                        .put("left", 35);
+        a.insert(schedule);
+        a.insert(meal);
+        SyncArchive.sync(A, a, remote);
+        assertEquals(2, a.data.size());
+        SyncArchive.sync(B, b, remote);
+        assertTrue(b.data.containsKey(schedule.getString("id")));
+        assertTrue(b.data.containsKey(meal.getString("id")));
+
+        JSONObject deleted =
+                new JSONObject()
+                        .put("schema", 1)
+                        .put("id", UUID.randomUUID().toString())
+                        .put("created", 12)
+                        .put("kind", "deleted")
+                        .put("meals", new JSONArray().put(meal.getString("id")));
+        b.insert(deleted);
+        SyncArchive.sync(B, b, remote);
+        assertFalse(b.data.containsKey(meal.getString("id")));
+        SyncArchive.sync(A, a, remote);
+        assertFalse(a.data.containsKey(meal.getString("id")));
+        assertTrue(a.data.containsKey(deleted.getString("id")));
+        assertEquals(a.data.keySet(), b.data.keySet());
+    }
+
+    @Test
+    public void notesSurviveSyncAndDeletedNotesStayDeleted() throws Exception {
+        Local a = new Local(), b = new Local();
+        Remote remote = new Remote();
+        JSONObject schedule =
+                event().put("kind", "scheduled").put("created", 10).put("nextAt", 100);
+        JSONObject note =
+                new JSONObject()
+                        .put("schema", 1)
+                        .put("id", UUID.randomUUID().toString())
+                        .put("created", 11)
+                        .put("kind", NoteRecords.KIND)
+                        .put("at", 50)
+                        .put("text", "Bé hơi sốt.");
+        a.insert(schedule);
+        a.insert(note);
+        SyncArchive.sync(A, a, remote);
+        assertEquals(2, a.data.size());
+        SyncArchive.sync(B, b, remote);
+        assertTrue(b.data.containsKey(schedule.getString("id")));
+        assertTrue(b.data.containsKey(note.getString("id")));
+
+        JSONObject deleted =
+                new JSONObject()
+                        .put("schema", 1)
+                        .put("id", UUID.randomUUID().toString())
+                        .put("created", 12)
+                        .put("kind", "deleted")
+                        .put("notes", new JSONArray().put(note.getString("id")));
+        b.insert(deleted);
+        SyncArchive.sync(B, b, remote);
+        assertFalse(b.data.containsKey(note.getString("id")));
+        SyncArchive.sync(A, a, remote);
+        assertFalse(a.data.containsKey(note.getString("id")));
+        assertTrue(a.data.containsKey(deleted.getString("id")));
+        assertEquals(a.data.keySet(), b.data.keySet());
+    }
+
+    @Test
     public void interruptedMultiFileMigrationKeepsSourceAndCanResume() throws Exception {
         Local local = new Local();
         Remote remote = new Remote();

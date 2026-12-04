@@ -148,6 +148,64 @@ public class StateInstrumentation extends Instrumentation {
             check(
                     s.latest().optString("id").equals(scheduled.optString("id")),
                     "Mixed deletion must preserve active feeding schedule");
+            JSONObject meal =
+                    s.event(MealRecords.KIND)
+                            .put("created", 4300)
+                            .put(
+                                    "at",
+                                    vitaminDay
+                                                    .atStartOfDay(java.time.ZoneId.systemDefault())
+                                                    .toInstant()
+                                                    .toEpochMilli()
+                                            + 3600000)
+                            .put("food", "Cháo cá")
+                            .put("preparedMl", 135)
+                            .put("consumed", 100)
+                            .put("left", 35);
+            s.insert(meal, false);
+            check(s.meals(vitaminDay).size() == 1, "Meal must appear on its day");
+            check(
+                    s.latest().optString("id").equals(scheduled.optString("id")),
+                    "Meal must not replace active schedule");
+            s.deleteRecords(
+                    java.util.Collections.emptySet(),
+                    java.util.Collections.emptySet(),
+                    java.util.Collections.singleton(meal.optString("id")));
+            check(s.meals(vitaminDay).isEmpty(), "Deleted meal must be hidden");
+            check(
+                    s.deletedMeals().contains(meal.optString("id")),
+                    "Meal deletion tombstone must persist");
+            check(
+                    s.latest().optString("id").equals(scheduled.optString("id")),
+                    "Meal deletion must not change active schedule");
+            JSONObject note =
+                    s.event(NoteRecords.KIND)
+                            .put("created", 4400)
+                            .put(
+                                    "at",
+                                    vitaminDay
+                                                    .atStartOfDay(java.time.ZoneId.systemDefault())
+                                                    .toInstant()
+                                                    .toEpochMilli()
+                                            + 7200000)
+                            .put("text", "Bé hơi sốt, theo dõi thêm.");
+            s.insert(note, false);
+            check(s.notes(vitaminDay).size() == 1, "Note must appear on its day");
+            check(
+                    s.latest().optString("id").equals(scheduled.optString("id")),
+                    "Note must not replace active schedule");
+            s.deleteRecords(
+                    java.util.Collections.emptySet(),
+                    java.util.Collections.emptySet(),
+                    java.util.Collections.emptySet(),
+                    java.util.Collections.singleton(note.optString("id")));
+            check(s.notes(vitaminDay).isEmpty(), "Deleted note must be hidden");
+            check(
+                    s.deletedNotes().contains(note.optString("id")),
+                    "Note deletion tombstone must persist");
+            check(
+                    s.latest().optString("id").equals(scheduled.optString("id")),
+                    "Note deletion must not change active schedule");
             JSONObject cancelled = s.event("cancelled").put("created", 5000);
             s.insert(cancelled, false);
             check(

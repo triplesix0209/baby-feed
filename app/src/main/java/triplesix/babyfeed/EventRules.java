@@ -19,16 +19,35 @@ final class EventRules {
                         "recorded",
                         "deleted",
                         "cancelled",
-                        VitaminRecords.KIND)
+                        VitaminRecords.KIND,
+                        MealRecords.KIND,
+                        NoteRecords.KIND)
                 .contains(kind)) throw new IllegalArgumentException("Loại bản ghi không hợp lệ");
         if (VitaminRecords.isVitamin(event)) VitaminRecords.validate(event);
-        if (kind.equals("deleted")
-                && (event.optJSONArray("feeds") == null
-                        || event.optJSONArray("feeds").length() == 0))
-            throw new IllegalArgumentException("Chưa chọn cữ cần xóa");
+        if (MealRecords.isMeal(event)) MealRecords.validate(event);
+        if (NoteRecords.isNote(event)) NoteRecords.validate(event);
+        if (kind.equals("deleted")) {
+            org.json.JSONArray feeds = event.optJSONArray("feeds");
+            org.json.JSONArray meals = event.optJSONArray("meals");
+            org.json.JSONArray notes = event.optJSONArray("notes");
+            if ((feeds == null || feeds.length() == 0)
+                    && (meals == null || meals.length() == 0)
+                    && (notes == null || notes.length() == 0))
+                throw new IllegalArgumentException("Chưa chọn mục cần xóa");
+            if (meals != null)
+                for (int i = 0; i < meals.length(); i++)
+                    if (!meals.optString(i).matches(SyncArchive.UUID_PATTERN))
+                        throw new IllegalArgumentException("Dữ liệu không hợp lệ");
+            if (notes != null)
+                for (int i = 0; i < notes.length(); i++)
+                    if (!notes.optString(i).matches(SyncArchive.UUID_PATTERN))
+                        throw new IllegalArgumentException("Dữ liệu không hợp lệ");
+        }
         if (!kind.equals("cancelled")
                 && !kind.equals("deleted")
-                && !VitaminRecords.isVitamin(event)) FeedRules.consumed(event.optInt("ml"), 0);
+                && !VitaminRecords.isVitamin(event)
+                && !MealRecords.isMeal(event)
+                && !NoteRecords.isNote(event)) FeedRules.consumed(event.optInt("ml"), 0);
         if (kind.equals("prepared") && event.optLong("preparedAt") <= 0)
             throw new IllegalArgumentException("Thiếu giờ pha");
         if ((kind.equals("scheduled") || kind.equals("finished")) && event.optLong("nextAt") <= 0)

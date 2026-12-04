@@ -141,9 +141,6 @@
         name="milk_34"
         formatted="false">" milk"</string>
     <string
-        name="milk_prepared_35"
-        formatted="false">"Milk prepared"</string>
-    <string
         name="today_36"
         formatted="false">"Today"</string>
     <string
@@ -178,7 +175,7 @@
         formatted="false">"Delete"</string>
     <string
         name="select_feeds_to_delete_48"
-        formatted="false">"Select items to delete"</string>
+        formatted="false">"Select an item"</string>
     <string
         name="previous_day_49"
         formatted="false">"Previous day"</string>
@@ -291,9 +288,6 @@
         name="sync_unsuccessful_93"
         formatted="false">"Sync unsuccessful: "</string>
     <string
-        name="time_baby_finished_feeding_94"
-        formatted="false">"Time baby finished feeding"</string>
-    <string
         name="save_95"
         formatted="false">"Save"</string>
     <string
@@ -315,15 +309,6 @@
         name="amount_discarded_ml_106"
         formatted="false">"Amount discarded (ml)"</string>
     <string
-        name="choose_a_feeding_time_in_the_past_108"
-        formatted="false">"Choose a feeding time in the past."</string>
-    <string
-        name="actual_amount_prepared_ml_109"
-        formatted="false">"Actual amount prepared (ml)"</string>
-    <string
-        name="confirm_milk_prepared_110"
-        formatted="false">"Confirm milk prepared"</string>
-    <string
         name="amount_left_ml_111"
         formatted="false">"Amount left (ml)"</string>
     <string
@@ -344,12 +329,6 @@
     <string
         name="this_feed_has_already_been_recorded_117"
         formatted="false">"This feed has already been recorded."</string>
-    <string
-        name="the_finish_time_cannot_be_in_the_future_118"
-        formatted="false">"The finish time cannot be in the future."</string>
-    <string
-        name="the_finish_time_must_be_at_or_after_preparation_119"
-        formatted="false">"The finish time must be at or after preparation."</string>
     <string
         name="disconnect_before_changing_families_local_data_will_be_uploaded_t_120"
         formatted="false">"Disconnect before changing families. Local data will be uploaded to the new folder."</string>
@@ -391,7 +370,7 @@
         formatted="false">"Has baby finished feeding?"</string>
     <string
         name="time_to_prepare_milk_134"
-        formatted="false">"Time to prepare milk"</string>
+        formatted="false">"Time for baby's feed"</string>
     <string
         name="record_how_much_baby_drank_135"
         formatted="false">"Record how much baby drank"</string>
@@ -403,7 +382,7 @@
         formatted="false">"Record feed"</string>
     <string
         name="open_feeding_app_138"
-        formatted="false">"Open feeding app"</string>
+        formatted="false">"Record baby's feed"</string>
     <string
         name="dismiss_alarm_139"
         formatted="false">"Dismiss alarm"</string>
@@ -433,7 +412,7 @@
         formatted="false">"Feeding alarms"</string>
     <string
         name="time_to_prepare_milk_for_baby_148"
-        formatted="false">"Time to prepare milk for baby"</string>
+        formatted="false">"Time for baby's feed"</string>
     <string
         name="record_how_much_baby_drank_149"
         formatted="false">"Record how much baby drank."</string>
@@ -442,7 +421,7 @@
         formatted="false">"Has baby finished feeding? Open the app to record it."</string>
     <string
         name="time_to_prepare_151"
-        formatted="false">"Time to prepare "</string>
+        formatted="false">"Time for "</string>
     <string
         name="milk_for_baby_152"
         formatted="false">" milk for baby."</string>
@@ -490,7 +469,11 @@
     <string
         name="error_invalid_record_type">"Invalid record type"</string>
     <string
-        name="error_no_feed_selected">"No feeds selected for deletion"</string>
+        name="error_no_feed_selected">"No items selected for deletion"</string>
+    <string
+        name="error_invalid_meal">"Invalid meal data"</string>
+    <string
+        name="error_invalid_note">"Invalid note data"</string>
     <string
         name="error_missing_preparation_time">"Missing preparation time"</string>
     <string
@@ -552,6 +535,8 @@
     <string
         name="record_amount_consumed">Amount consumed (ml)</string>
     <string
+        name="record_baby_drank">Baby has fed</string>
+    <string
         name="vitamin_already_taken">Vitamin K2D3 is already recorded as taken for this day. Another record cannot be added.</string>
     <string
         name="vitamin_taken">Taken</string>
@@ -572,4 +557,25 @@
     <string name="drive_connection_failed">Connection failed</string>
     <string name="milk_per_day">ml / day</string>
     <string name="feeds_per_day">feeds / day</string>
+    <string name="record_tab_meal">Solids</string>
+    <string name="stat_meal_eaten">EATEN</string>
+    <string name="stat_meal_discarded">DISCARDED</string>
+    <string name="when_baby_ate">When baby ate</string>
+    <string name="when_vitamin_taken">When vitamin was taken</string>
+    <string name="meal_note">What did baby eat?</string>
+    <string name="meal_default_food">Porridge</string>
+    <string name="meal_hint">For example: salmon porridge, minced meat porridge</string>
+    <string name="meal_consumed_ml">Amount eaten (ml)</string>
+    <string name="meal_discarded_ml">Amount discarded (ml)</string>
+    <string name="meal_cooked_value">Amount cooked: %1$s</string>
+    <string name="meal_cooked_prefix">Cooked </string>
+    <string name="meal_eaten_prefix">Eaten </string>
+    <string name="meal_discarded_prefix">Discarded </string>
+    <string name="meal_food_prefix">Food: </string>
+    <string name="meal_empty_note">Enter what baby ate.</string>
+    <string name="record_tab_note">Note</string>
+    <string name="when_note_taken">Note time</string>
+    <string name="note_content">Note content</string>
+    <string name="note_hint">Enter a free-form note…</string>
+    <string name="note_empty">Enter a note.</string>
 </resources>

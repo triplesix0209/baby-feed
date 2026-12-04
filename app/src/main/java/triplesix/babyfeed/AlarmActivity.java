@@ -82,9 +82,7 @@ public class AlarmActivity extends Activity {
                         content,
                         check
                                 ? I18n.text(this, R.string.record_how_much_baby_drank_135)
-                                : I18n.text(this, R.string.prepared_161)
-                                        + Amounts.ml(
-                                                getIntent().getIntExtra("ml", 0), I18n.locale(this))
+                                : Amounts.ml(getIntent().getIntExtra("ml", 0), I18n.locale(this))
                                         + I18n.text(this, R.string.for_baby_136),
                         18,
                         ui.ACCENT,
@@ -99,7 +97,10 @@ public class AlarmActivity extends Activity {
                 true,
                 () -> {
                     Reminders.silence(this);
-                    startActivity(new Intent(this, MainActivity.class));
+                    startActivity(
+                            new Intent(this, MainActivity.class)
+                                    .putExtra("recordCurrent", true)
+                                    .putExtra("recordId", getIntent().getStringExtra("id")));
                     finish();
                 });
         ui.button(
